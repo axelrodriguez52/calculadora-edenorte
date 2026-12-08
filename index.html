@@ -1,0 +1,1704 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0B2A2C"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Calculadora Edenorte"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body class="tabbed">
+<title>Calculadora de consumo de energía</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Layout: una columna tipo medidor. Cabecera, entrada, tarjeta oscura con el total y el dial, y debajo ritmo, histórico y desglose. */
+  :root {
+    --bg: #E8F1F0;
+    --surface: #FFFFFF;
+    --ink: #0E1B26;
+    --muted: #55677A;
+    --line: #D0D9E2;
+    --field: #F1F4F8;
+    --accent: #0D7A7A;
+    --accent-ink: #FFFFFF;
+    --spark: #E85D2A;
+    --t1: #3FA894;
+    --t2: #2F8FD0;
+    --t3: #2B4FB8;
+    --t4: #D9500C;
+    --hero-bg: #0B2A2C;
+    --hero-ink: #F2F7FB;
+    --hero-muted: #93A9BC;
+    --hero-line: #243B50;
+    --g1: #5CD1BC;
+    --g2: #5AB0F0;
+    --g3: #8EA2FF;
+    --g4: #FF8A4C;
+    --f-display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+    --f-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #091119; --surface: #121E2A; --ink: #E6EDF3; --muted: #8FA2B3; --line: #223445; --field: #0C1621;
+      --accent: #6FA2FF; --accent-ink: #07111C; --spark: #FFC043;
+      --t1: #3FA594; --t2: #4FA3E3; --t3: #7C93F2; --t4: #FF8A4C;
+      --hero-bg: #0D1A27; --hero-line: #223C52;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #091119; --surface: #121E2A; --ink: #E6EDF3; --muted: #8FA2B3; --line: #223445; --field: #0C1621;
+    --accent: #6FA2FF; --accent-ink: #07111C; --spark: #FFC043;
+    --t1: #3FA594; --t2: #4FA3E3; --t3: #7C93F2; --t4: #FF8A4C;
+    --hero-bg: #0D1A27; --hero-line: #223C52;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+    padding-inline: 16px; padding-block: 28px 48px;
+  }
+  .wrap { max-width: 520px; margin-inline: auto; display: flex; flex-direction: column; gap: 14px; }
+
+  /* Entrada escalonada: parte de un estado visible al terminar */
+  .rise { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(1.35s + var(--i, 0) * 70ms); }
+  body.skipped .rise { animation-delay: calc(var(--i, 0) * 45ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+  /* Pantalla de inicio */
+  .splash {
+    position: fixed; inset: 0; z-index: 50; background: var(--hero-bg); color: var(--hero-ink);
+    display: grid; place-items: center; padding: 24px; cursor: pointer;
+    animation: splashOut .55s cubic-bezier(.7,0,.3,1) 1.75s forwards;
+  }
+  .splash.skip { animation: splashOut .35s ease 0s forwards; }
+  @keyframes splashOut { to { opacity: 0; transform: translateY(-5%); visibility: hidden; } }
+  .splash-in { width: min(320px, 100%); display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+  .splash svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .sp-arc { fill: none; stroke-width: 14; stroke-linecap: butt; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .55s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .sp-needle { transform-origin: 150px 150px; animation: sweep 1.25s cubic-bezier(.45,0,.2,1) .35s both; }
+  @keyframes sweep { 0% { transform: rotate(-90deg); } 55% { transform: rotate(84deg); } 78% { transform: rotate(52deg); } 100% { transform: rotate(32deg); } }
+  .sp-bolt { animation: pop .5s cubic-bezier(.3,1.6,.5,1) .15s both; transform-origin: 150px 150px; }
+  @keyframes pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .splash h2 { font-family: var(--f-display); font-weight: 800; font-size: 1.55rem; line-height: 1.1; margin: 0; text-wrap: balance; animation: fadeUp .6s ease .55s both; }
+  .splash p { margin: 0; font-family: var(--f-num); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--hero-muted); animation: fadeUp .6s ease .75s both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .splash .track { width: 120px; height: 3px; background: var(--hero-line); border-radius: 2px; overflow: hidden; }
+  .splash .track i { display: block; height: 100%; width: 100%; background: var(--spark); transform-origin: left; animation: load 1.5s cubic-bezier(.5,0,.2,1) .2s both; }
+  @keyframes load { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+  /* Cabecera */
+  header { display: flex; flex-direction: column; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .mark { width: 34px; height: 34px; border-radius: 9px; background: var(--hero-bg); display: grid; place-items: center; flex: none; }
+  .tag {
+    display: inline-block; font-family: var(--f-num); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); border: 1px solid var(--line); padding: 3px 9px; border-radius: 99px;
+  }
+  h1 { font-family: var(--f-display); font-weight: 800; font-size: 2rem; line-height: 1.02; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+  .sub { color: var(--muted); font-size: 0.9rem; margin: 0; }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  label.lbl { display: block; font-family: var(--f-num); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; font-weight: 500; }
+  .entry { display: flex; align-items: baseline; gap: 10px; border-bottom: 2px solid var(--ink); padding-bottom: 4px; transition: border-color .2s; }
+  .entry input {
+    flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink);
+    font-family: var(--f-num); font-weight: 500; font-size: 2.8rem; line-height: 1.1; padding: 0; outline: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .entry:focus-within { border-bottom-color: var(--accent); }
+  .entry span { font-family: var(--f-num); color: var(--muted); font-size: 1.1rem; }
+  .entry input[readonly] { cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip {
+    font-family: var(--f-num); font-size: 0.85rem; color: var(--ink); background: transparent;
+    border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s, transform .15s;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip:active { transform: scale(.95); }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button:focus-visible, input:focus-visible, summary:focus-visible, .hit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Tarjeta del total */
+  .total { background: var(--hero-bg); color: var(--hero-ink); border-color: var(--hero-line); position: relative; overflow: hidden; }
+  .total label.lbl { color: var(--hero-muted); }
+  .total .amt { font-family: var(--f-num); font-weight: 600; font-size: 2.8rem; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .total .amt small { font-size: 1rem; font-weight: 500; color: var(--spark); margin-right: 8px; letter-spacing: .04em; }
+  .gauge { margin-top: 6px; }
+  .gauge svg { display: block; width: 100%; max-width: 380px; margin-inline: auto; height: auto; }
+  .gauge .g-track { fill: none; stroke: var(--hero-line); stroke-width: 14; }
+  .gauge .g-arc { fill: none; stroke-width: 14; }
+  .gauge .g-tick { font-family: var(--f-num); font-size: 10px; fill: var(--hero-muted); }
+  .gauge .g-kwh { font-family: var(--f-num); font-size: 13px; font-weight: 500; fill: var(--hero-ink); }
+  #needle { transform-origin: 150px 150px; transform: rotate(var(--a, -90deg)); transition: transform .9s cubic-bezier(.3,1.35,.5,1); }
+  .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--hero-line); }
+  .meta div { min-width: 0; }
+  .meta dt { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hero-muted); font-family: var(--f-num); }
+  .meta dd { margin: 2px 0 0; font-family: var(--f-num); font-weight: 500; font-size: 1rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+  .notice { border-left: 3px solid var(--t4); padding: 10px 14px; background: var(--surface); border-radius: 0 10px 10px 0; font-size: 0.86rem; border-top: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th { text-align: right; font-weight: 500; font-family: var(--f-num); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0 0 8px 8px; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; }
+  td { text-align: right; padding: 10px 0 10px 8px; border-top: 1px solid var(--line); font-family: var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td:first-child { font-family: var(--f-body); white-space: normal; }
+  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 8px; }
+  tr.sum td { border-top: 2px solid var(--ink); font-weight: 600; font-size: 0.98rem; }
+
+  details summary { cursor: pointer; font-weight: 600; font-size: 0.92rem; }
+  .rates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .rates div { min-width: 0; }
+  .rates label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+  .rates input { width: 100%; font-family: var(--f-num); font-size: 0.95rem; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .reset { margin-top: 12px; font-size: 0.8rem; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 18px; }
+  .fields div { min-width: 0; }
+  .fields label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+  .fields input { width: 100%; font-family: var(--f-num); font-size: 0.95rem; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .fields input:focus, .rates input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .pace .big { font-family: var(--f-num); font-weight: 600; font-size: 2.2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .pace .big small { font-size: 0.95rem; color: var(--muted); font-weight: 500; margin-left: 6px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 16px; margin: 16px 0 0; }
+  .stats div { min-width: 0; }
+  .stats dt { font-family: var(--f-num); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .stats dd { margin: 2px 0 0; font-family: var(--f-num); font-size: 1.05rem; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
+
+  .alert { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
+  .alert .ico { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-family: var(--f-num); font-weight: 700; font-size: 0.8rem; background: var(--muted); color: var(--surface); }
+  .alert strong { display: block; font-size: 0.95rem; }
+  .alert p { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); }
+  .alert.high { border-color: var(--t4); }
+  .alert.high .ico { background: var(--t4); color: #fff; animation: beat 1.8s ease-in-out infinite; }
+  @keyframes beat { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--t4) 50%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
+  .alert.ok .ico { background: var(--t1); color: #fff; }
+  .alert.low .ico { background: var(--t2); color: #fff; }
+
+  .hhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .hhead .lbl { margin: 0; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; padding: 2px; gap: 2px; background: var(--field); }
+  .seg button { font-family: var(--f-num); font-size: 0.78rem; padding: 6px 12px; background: transparent; border: 0; border-radius: 99px; color: var(--ink); cursor: pointer; transition: background .15s, color .15s; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 4px; font-size: 0.78rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .lsw { display: inline-block; width: 12px; height: 10px; border-radius: 3px; }
+  .lsw.hatch { background: repeating-linear-gradient(45deg, var(--t3) 0 2px, var(--surface) 2px 5px); border: 1px solid var(--t3); }
+  .lsw.warn { background: repeating-linear-gradient(45deg, var(--t4) 0 2px, var(--surface) 2px 5px); border: 1px solid var(--t4); }
+  .lsw.bandsw { background: var(--t3); opacity: 0.2; }
+  .lsl { display: inline-block; width: 16px; border-top: 2px dashed var(--ink); opacity: 0.7; }
+  .chartwrap { position: relative; }
+  #chart { display: block; width: 100%; height: auto; }
+  #chart text { font-family: var(--f-num); }
+  #chart .gl { stroke: var(--line); stroke-width: 1; }
+  #chart .ax { fill: var(--muted); font-size: 11px; }
+  #chart .vl { fill: var(--ink); font-size: 11px; font-weight: 500; }
+  #chart .bh { fill: var(--t3); }
+  #chart .band { fill: var(--t3); opacity: 0.14; }
+  #chart .avgl { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.7; }
+  #chart .bpa { stroke: var(--t3); stroke-width: 1.5; }
+  #chart .bpw { stroke: var(--t4); stroke-width: 1.5; }
+  #chart .phbg { fill: var(--surface); }
+  #chart .phA { stroke: var(--t3); }
+  #chart .phW { stroke: var(--t4); }
+  #chart .hit { fill: transparent; outline: none; }
+  #chart .hit:hover, #chart .hit:focus-visible { fill: var(--ink); fill-opacity: 0.06; }
+  .tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 7px 10px; border-radius: 8px; font-family: var(--f-num); font-size: 0.75rem; line-height: 1.45; white-space: nowrap; pointer-events: none; z-index: 2; }
+  .btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 99px; padding: 10px 20px; font-family: var(--f-body); font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: transform .15s, opacity .15s; }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: 0.6; cursor: default; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 14px; }
+  .tbtn { background: none; border: 0; padding: 0; font-size: 0.8rem; color: var(--accent); text-decoration: underline; cursor: pointer; }
+  .tbtn.warn { color: var(--t4); font-weight: 600; }
+  .fine { color: var(--muted); font-size: 0.78rem; margin: 0; }
+  .fine a { color: var(--accent); }
+
+  .today { border-color: var(--accent); }
+  .today .amt2 { font-family: var(--f-num); font-weight: 600; font-size: 2.4rem; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .today .amt2 small { font-size: 1rem; font-weight: 500; color: var(--accent); margin-right: 8px; letter-spacing: .04em; }
+
+  .month { border: 1px solid var(--accent); border-radius: 12px; padding: 14px; background: var(--field); }
+  .month .amt2 { font-family: var(--f-num); font-weight: 600; font-size: 2.3rem; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .month .amt2 small { font-size: 0.95rem; font-weight: 500; color: var(--accent); margin-right: 8px; letter-spacing: .04em; }
+
+  /* Lectura proyectada del medidor (en vivo) */
+  .live .odo { display: flex; justify-content: center; align-items: flex-end; gap: 3px; margin: 8px 0 10px; font-family: var(--f-num); }
+  .live .odo i { font-style: normal; display: grid; place-items: center; width: clamp(24px, 8.4vw, 36px); height: clamp(40px, 13vw, 54px); background: #05161A; border: 1px solid var(--hero-line); border-radius: 6px; font-size: clamp(1.4rem, 6.4vw, 2rem); font-weight: 600; color: var(--hero-ink); font-variant-numeric: tabular-nums; }
+  .live .odo i.d { background: #3A1208; border-color: #6B2A12; color: #FFB089; }
+  .live .odo b { color: var(--spark); font-size: 2rem; line-height: 1; padding-bottom: 4px; }
+  .live .hint, .live .fine { color: var(--hero-muted); }
+  .live .fields label { color: var(--hero-muted); }
+  .live .fields input { background: transparent; border-color: var(--hero-line); color: var(--hero-ink); }
+  .live .tag2 { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-num); font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--g1); }
+  .live .tag2::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--g1); animation: beat 1.8s ease-in-out infinite; }
+  .live .dif { font-family: var(--f-num); font-size: .85rem; color: var(--hero-ink); }
+
+  /* ---------- Pestañas ---------- */
+  body.tabbed { padding-block: 24px calc(84px + env(safe-area-inset-bottom, 0px)); }
+  body.tabbed .rise { animation: none; opacity: 1; transform: none; }
+  body:not([data-tab="calc"]) header h1, body:not([data-tab="calc"]) header .sub { display: none; }
+
+  .tabpane { display: none; }
+  .tabpane.on { display: flex; flex-direction: column; gap: 14px; animation: paneIn .32s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes paneIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: flex; gap: 4px; padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line);
+  }
+  .tabbar button {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    background: none; border: 0; padding: 7px 2px; border-radius: 12px; cursor: pointer;
+    color: var(--muted); font-family: var(--f-num); font-size: 0.66rem; letter-spacing: 0.02em;
+    transition: background .15s, color .15s, transform .15s;
+  }
+  .tabbar button:active { transform: scale(.95); }
+  .tabbar button svg { width: 21px; height: 21px; display: block; }
+  .tabbar button[aria-selected="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .tabbar button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .splash { display: none; }
+    .rise, .tabpane.on, .alert.high .ico, .live .tag2::before { animation: none; }
+    #needle, .chip, .btn { transition: none; }
+  }
+</style>
+
+<div class="splash" id="splash" role="presentation" aria-hidden="true">
+  <div class="splash-in">
+    <div id="splashGauge"></div>
+    <h2>Calculadora de consumo de energía</h2>
+    <p>Edenorte · tarifa BTS</p>
+    <div class="track"><i></i></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <header class="rise" style="--i:0">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M13.5 2 5 13.5h6L10 22l9-12h-6.2z" fill="#E85D2A"/></svg></span>
+      <span class="tag" id="tag">BTS-1 residencial · jul–sep 2026</span>
+    </div>
+    <h1>Calculadora de consumo de energía</h1>
+    <p class="sub">Escribe los kWh de tu factura y mira cuánto pagas.</p>
+    <div class="hhead" style="justify-content:flex-start;gap:12px">
+      <span class="lbl" style="margin:0" id="tarLbl">Tipo de tarifa</span>
+      <div class="seg" role="group" aria-labelledby="tarLbl">
+        <button id="tBts1" type="button" aria-pressed="true">BTS-1 residencial</button>
+        <button id="tBts2" type="button" aria-pressed="false">BTS-2 comercial</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="notice" id="tarNote" hidden>Esta tarifa no trae precios cargados porque no encontré los precios oficiales vigentes de BTS-2 de Edenorte. Escríbelos en «Ajustar tarifas» con los que aparecen en tu factura y el cálculo se activa.</div>
+
+  <div class="tabpane on" id="pane-calc" role="tabpanel" aria-label="Calcular">
+
+  <section class="panel rise" style="--i:1">
+    <div class="hhead">
+      <span class="lbl" style="margin:0" id="modeLbl">Forma de calcular</span>
+      <div class="seg" role="group" aria-labelledby="modeLbl">
+        <button id="mKwh" type="button" aria-pressed="true">Sé los kWh</button>
+        <button id="mRead" type="button" aria-pressed="false">No los sé</button>
+      </div>
+    </div>
+    <label class="lbl" for="kwh" id="kwhLbl" style="margin-top:16px">Kilos consumidos (kWh)</label>
+    <div class="entry"><input id="kwh" type="number" inputmode="decimal" min="0" step="1" value="350" autocomplete="off"><span>kWh</span></div>
+    <div class="chips" id="chips"></div>
+    <div id="readBox" hidden>
+      <div class="fields" style="margin-top:16px">
+        <div><label for="rAnt">Lectura anterior del contador</label><input id="rAnt" type="number" min="0" step="0.01" inputmode="decimal" autocomplete="off" placeholder="ej. 10450"></div>
+        <div><label for="rAct">Lectura actual del contador</label><input id="rAct" type="number" min="0" step="0.01" inputmode="decimal" autocomplete="off" placeholder="ej. 10800"></div>
+      </div>
+      <p class="fine" id="readMsg" role="status" style="margin-top:10px" hidden></p>
+    </div>
+    <div class="fields">
+      <div><label for="bdate">Fecha de facturación</label><input id="bdate" type="date"></div>
+      <div><label for="rdate">Fecha de la lectura (kWh)</label><input id="rdate" type="date"></div>
+      <div><label for="cycle">Días del ciclo</label><input id="cycle" type="number" min="1" max="62" step="1" inputmode="numeric" value="30"></div>
+      <div><label for="fianza">Fianza por consumo (RD$)</label><input id="fianza" type="number" min="0" step="0.01" inputmode="decimal" value="0"></div>
+    </div>
+    <div class="hhead" style="margin-top:16px;gap:10px">
+      <button class="chip" id="remBtn" type="button" aria-pressed="false" style="font-size:0.82rem">Avisarme 1 día antes de la factura</button>
+      <button class="tbtn" id="remTest" type="button">probar aviso</button>
+    </div>
+    <p class="fine" id="remMsg" role="status" style="margin-top:8px"></p>
+    <p class="fine" style="margin-top:12px">La fecha de facturación es el día de tu última lectura de factura. Los kWh de arriba son los consumidos desde esa fecha hasta la fecha de la lectura, que se pone sola en el día en que escribes los kWh. Si abres la app días después, calcula el monto de hoy con ese mismo ritmo diario. La fianza se suma al total. Si no sabes los kilos, elige «No los sé» arriba y escribe la lectura anterior y la actual del contador: la diferencia es lo consumido.</p>
+  </section>
+
+  <section class="panel total rise" style="--i:2" aria-live="polite">
+    <label class="lbl" id="heroLbl">Total estimado a pagar</label>
+    <div class="amt"><small>RD$</small><span id="total">0.00</span></div>
+    <div class="gauge" id="gaugeMain"></div>
+    <dl class="meta">
+      <div><dt>Precio medio /kWh</dt><dd id="avg">0.00</dd></div>
+      <div><dt>Energía</dt><dd id="energy">0.00</dd></div>
+      <div><dt>Cargo fijo</dt><dd id="fixed">0.00</dd></div>
+      <div><dt>Fianza</dt><dd id="fianzaOut">0.00</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel today rise" style="--i:3" id="todayPanel" aria-live="polite" hidden>
+    <label class="lbl" id="tLbl">Monto a hoy</label>
+    <div class="amt2"><small>RD$</small><span id="tAmt">0.00</span></div>
+    <p class="hint" id="tHint" style="margin-top:8px"></p>
+    <dl class="stats">
+      <div><dt>Hoy</dt><dd id="tDate">-</dd></div>
+      <div><dt>kWh estimados a hoy</dt><dd id="tKwh">0 kWh</dd></div>
+      <div><dt>Días desde la lectura</dt><dd id="tSince">0</dd></div>
+      <div><dt>Ritmo diario</dt><dd id="tRate">0.0 kWh</dd></div>
+    </dl>
+  </section>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="panel rise" style="--i:7">
+    <label class="lbl">Desglose</label>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Bloque</th><th>kWh</th><th>RD$/kWh</th><th>Importe</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  </div><!-- /pane-calc -->
+
+  <div class="tabpane" id="pane-pace" role="tabpanel" aria-label="Ritmo de consumo">
+
+  <section class="panel pace rise" style="--i:3" aria-live="polite">
+    <label class="lbl">Ritmo de consumo</label>
+    <p class="hint" id="pHint" hidden>Elige una fecha de facturación anterior a hoy para ver cuántos kWh consumes por día.</p>
+    <div id="pBody">
+      <div id="pAlert" class="alert" hidden></div>
+      <div class="big"><span id="pDaily">0.0</span><small>kWh por día</small></div>
+      <dl class="stats">
+        <div><dt>Hoy</dt><dd id="pToday">-</dd></div>
+        <div><dt>Días transcurridos</dt><dd id="pDays">0</dd></div>
+        <div><dt>Días que faltan</dt><dd id="pLeft">0</dd></div>
+        <div><dt>Costo por día (RD$)</dt><dd id="pCost">0.00</dd></div>
+        <div><dt>Proyección al cierre</dt><dd id="pProjKwh">0 kWh</dd></div>
+        <div><dt>Total proyectado (RD$)</dt><dd id="pProjTotal">0.00</dd></div>
+      </dl>
+      <p class="hint" id="pNote" style="margin-top:12px" hidden></p>
+    </div>
+  </section>
+
+  </div><!-- /pane-pace -->
+
+  <div class="tabpane" id="pane-meter" role="tabpanel" aria-label="Medidor">
+
+  <section class="panel rise" style="--i:4" aria-live="polite">
+    <label class="lbl">Consumo por hora</label>
+    <p class="hint" id="hrHint" style="margin-top:8px">Anota la lectura del contador con su hora. Cuando vuelvas a registrarla aquí, verás cuántos kWh consumes por hora, tu ritmo por día y cuánto pagarías a ese ritmo.</p>
+    <div class="fields" style="margin-top:12px">
+      <div><label for="hrVal">Lectura del contador (kWh)</label><input id="hrVal" type="number" min="0" step="0.01" inputmode="decimal" autocomplete="off" placeholder="ej. 425"></div>
+      <div><label for="hrWhen">Fecha y hora del registro</label><input id="hrWhen" type="datetime-local"></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="hrAdd" type="button">Registrar lectura con hora</button>
+    </div>
+    <p class="fine" id="hrMsg" role="status" style="margin-top:10px"></p>
+    <p class="fine" id="hrWait" style="margin-top:10px" hidden>Registra una segunda lectura más tarde para ver el promedio de consumo por hora.</p>
+    <div id="hrBody" hidden>
+      <div class="big" style="margin-top:16px"><span id="hrAvg">0.0</span><small>kWh por hora</small></div>
+      <p class="hint" id="hrSum" style="margin-top:4px"></p>
+      <div class="month" style="margin-top:14px">
+        <label class="lbl">Pago promedio estimado de un mes</label>
+        <div class="amt2"><small>RD$</small><span id="hrMonth">0.00</span></div>
+        <p class="hint" id="hrMonthHint" style="margin-top:6px"></p>
+        <p class="hint" id="hrMonthHist" style="margin-top:6px" hidden></p>
+      </div>
+      <dl class="stats">
+        <div><dt>Horas registradas</dt><dd id="hrHours">0.0</dd></div>
+        <div><dt>kWh entre lecturas</dt><dd id="hrKwh">0.0</dd></div>
+        <div><dt>Costo por hora (RD$)</dt><dd id="hrCostH">0.00</dd></div>
+        <div><dt>Costo por día (RD$)</dt><dd id="hrCostD">0.00</dd></div>
+        <div><dt>kWh en un mes</dt><dd id="hrMonthKwh">0</dd></div>
+        <div><dt>Proyección al cierre (kWh)</dt><dd id="hrProjKwh">0</dd></div>
+        <div><dt>Total proyectado (RD$)</dt><dd id="hrProjTot">0.00</dd></div>
+      </dl>
+      <p class="hint" id="hrNote" style="margin-top:12px" hidden></p>
+      <p class="hint" id="hrNote2" style="margin-top:6px" hidden></p>
+    </div>
+    <div class="tablewrap" style="margin-top:14px">
+      <table>
+        <thead><tr><th>Registro</th><th>Lectura</th><th>kWh</th><th>Horas</th><th>kWh/h</th><th></th></tr></thead>
+        <tbody id="hrRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel total live rise" style="--i:4" id="livePanel" hidden>
+    <label class="lbl">Lectura que debería mostrar el medidor</label>
+    <span class="tag2">En vivo · proyectada</span>
+    <p class="hint" id="lvWait" hidden style="margin-top:8px">Falta el ritmo de consumo: registra una segunda lectura con hora arriba (o escribe los kWh y la fecha de facturación) y el contador empieza a correr.</p>
+    <div id="lvBody">
+      <div class="odo" id="odo" role="img" aria-label="Lectura proyectada"></div>
+      <p class="hint" id="lvHint" style="margin:0 0 4px;text-align:center"></p>
+      <dl class="meta">
+        <div><dt>Último registro</dt><dd id="lvBase">-</dd></div>
+        <div><dt>Hace</dt><dd id="lvAgo">-</dd></div>
+        <div><dt>Ritmo usado</dt><dd id="lvRate">-</dd></div>
+        <div><dt>kWh desde el registro</dt><dd id="lvDelta">-</dd></div>
+      </dl>
+      <div class="fields">
+        <div><label for="lvReal">Lectura real del display ahora</label><input id="lvReal" type="number" min="0" step="0.01" inputmode="decimal" autocomplete="off" placeholder="ej. 431.5"></div>
+      </div>
+      <p class="fine" id="lvCut" hidden style="margin:8px 0 0;color:var(--g1)"></p>
+      <p class="dif" id="lvDiff" style="margin:10px 0 0" role="status"></p>
+      <div class="actions"><button class="btn" id="lvReg" type="button">Registrar esta lectura real</button></div>
+      <p class="fine" style="margin-top:10px">Proyección = última lectura registrada + ritmo promedio por hora × horas transcurridas. Si el display real difiere, regístralo: el promedio se recalcula con ese dato.</p>
+    </div>
+  </section>
+
+  </div><!-- /pane-meter -->
+
+  <div class="tabpane" id="pane-hist" role="tabpanel" aria-label="Histórico">
+
+  <section class="panel rise" style="--i:5">
+    <div class="hhead">
+      <label class="lbl">Histórico por mes</label>
+      <div class="seg" role="group" aria-label="Qué mostrar en la gráfica">
+        <button id="mTot" type="button" aria-pressed="true">kWh del mes</button>
+        <button id="mDay" type="button" aria-pressed="false">kWh por día</button>
+      </div>
+    </div>
+    <p class="hint" id="chartEmpty" style="margin-top:10px" hidden>Aún no hay meses guardados. Registra tu primer mes más abajo y aquí aparecerá la comparación mes a mes.</p>
+    <div class="legend" id="legend"></div>
+    <div class="chartwrap">
+      <svg id="chart" viewBox="0 0 480 300" role="group" aria-label="Gráfica de barras con el consumo de cada mes"></svg>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+  </section>
+
+  <section class="panel rise" style="--i:6">
+    <label class="lbl">Registrar un mes</label>
+    <div class="fields" style="margin-top:0">
+      <div><label for="hMonth">Mes de la factura</label><input id="hMonth" type="month"></div>
+      <div><label for="hKwh">kWh consumidos</label><input id="hKwh" type="number" min="0" step="1" inputmode="decimal"></div>
+      <div><label for="hDays">Días del período</label><input id="hDays" type="number" min="1" max="62" step="1" inputmode="numeric" value="30"></div>
+      <div><label for="hPaid">Total pagado (RD$, opcional)</label><input id="hPaid" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="hSave" type="button">Guardar mes</button>
+      <button class="reset" id="hUse" type="button" style="margin-top:0">Usar los kWh y días de arriba</button>
+    </div>
+    <p class="fine" id="hMsg" role="status" style="margin-top:10px"></p>
+    <div class="tablewrap" style="margin-top:14px">
+      <table>
+        <thead><tr><th>Mes</th><th>kWh</th><th>Días</th><th>kWh/día</th><th>Pagado</th><th></th></tr></thead>
+        <tbody id="hRows"></tbody>
+      </table>
+    </div>
+    <p class="fine" id="srcNote" style="margin-top:12px"></p>
+    <p class="fine" style="margin-top:6px">El rango normal es el promedio diario de tus últimos 12 meses guardados, más o menos su variación (como mínimo 10%, y 15% si tienes menos de 3 meses). La alerta salta cuando tu consumo por día actual queda por encima de ese rango.</p>
+  </section>
+
+  </div><!-- /pane-hist -->
+
+  <div class="tabpane" id="pane-set" role="tabpanel" aria-label="Ajustes">
+
+  <section class="panel rise" style="--i:8">
+    <details id="adj">
+      <summary>Ajustar tarifas</summary>
+      <p class="fine" style="margin-top:8px">Si la SIE publica precios nuevos para el trimestre, cámbialos aquí y el cálculo se actualiza.</p>
+      <div class="rates">
+        <div><label for="r1">0 – 200 kWh</label><input id="r1" type="number" step="0.01" inputmode="decimal"></div>
+        <div><label for="r2">201 – 300 kWh</label><input id="r2" type="number" step="0.01" inputmode="decimal"></div>
+        <div><label for="r3">301 – 700 kWh</label><input id="r3" type="number" step="0.01" inputmode="decimal"></div>
+        <div><label for="r4">701 kWh o más (todos)</label><input id="r4" type="number" step="0.01" inputmode="decimal"></div>
+        <div><label for="rf">Cargo fijo (más de 100 kWh)</label><input id="rf" type="number" step="0.01" inputmode="decimal"></div>
+      </div>
+      <button class="reset" id="reset" type="button">Restaurar tarifas originales</button>
+    </details>
+  </section>
+
+  <p class="fine rise" style="--i:9">Los precios de BTS-1 son los de la tarifa de transición de Edenorte según la resolución SIE-079-2026-TF (julio–septiembre 2026). Los precios de BTS-2 son los que tú indicaste y no pude confirmarlos con la resolución de la SIE; usa los mismos rangos que BTS-1 (0–200, 201–300, 301–700 y 701 o más). El resultado es un estimado de energía más cargo fijo; tu factura real puede incluir otros conceptos como alumbrado, recargos o ajustes. Si ya empezó el trimestre octubre–diciembre, revisa en <a href="https://sie.gob.do" target="_blank" rel="noopener">sie.gob.do</a> si cambió el precio.  </p>
+
+  </div><!-- /pane-set -->
+
+  <nav class="tabbar" role="tablist" aria-label="Secciones de la app">
+    <button type="button" id="tab-calc" role="tab" aria-selected="true" aria-controls="pane-calc" data-tab="calc">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M9 12.5h.01M12 12.5h.01M15 12.5h.01M9 16.5h.01M12 16.5h.01M15 16v3M9 19h3"/></svg>
+      <span>Calcular</span>
+    </button>
+    <button type="button" id="tab-pace" role="tab" aria-selected="false" aria-controls="pane-pace" data-tab="pace">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 17.5 9 12l3.5 3.5L20.5 7"/><path d="M15 7h5.5v5.5"/></svg>
+      <span>Ritmo</span>
+    </button>
+    <button type="button" id="tab-meter" role="tab" aria-selected="false" aria-controls="pane-meter" data-tab="meter">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 17.5a8.2 8.2 0 1 1 16.4 0"/><path d="M12 17.5l4.3-5.6"/><circle cx="12" cy="17.5" r="1.5"/></svg>
+      <span>Medidor</span>
+    </button>
+    <button type="button" id="tab-hist" role="tab" aria-selected="false" aria-controls="pane-hist" data-tab="hist">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><rect x="5.5" y="11" width="3.4" height="6" rx="1"/><rect x="10.3" y="6.5" width="3.4" height="10.5" rx="1"/><rect x="15.1" y="13.5" width="3.4" height="3.5" rx="1"/></svg>
+      <span>Histórico</span>
+    </button>
+    <button type="button" id="tab-set" role="tab" aria-selected="false" aria-controls="pane-set" data-tab="set">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h16M4 15.5h16"/><circle cx="9.5" cy="8.5" r="2.6"/><circle cx="15" cy="15.5" r="2.6"/></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+</main>
+
+<script>
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Tarifas: BTS-1 con precios verificados; BTS-2 sin precios hasta que se escriban los de la factura.
+  const TARIFFS = {
+    bts1: { tag: 'BTS-1 residencial · jul–sep 2026', defaults: { t1: 5.97, t2: 8.51, t3: 13.83, t4: 14.04, fixed: 126.81 } },
+    bts2: { tag: 'BTS-2 comercial', defaults: { t1: 8.62, t2: 10.93, t3: 13.26, t4: 13.43, fixed: 0 } }
+  };
+  let tariff = 'bts1';
+  const RATES = { bts1: { ...TARIFFS.bts1.defaults }, bts2: { ...TARIFFS.bts2.defaults } };
+  let R = RATES.bts1;
+  const ratesOk = () => R.t1 > 0 && R.t2 > 0 && R.t3 > 0 && R.t4 > 0;
+
+  // Cálculo BTS-1: hasta 700 kWh se cobra por bloques; desde 701 todos los kWh al precio del último rango.
+  function calc(kwh, r) {
+    kwh = Math.max(0, Number(kwh) || 0);
+    let blocks = [];
+    if (kwh > 700) {
+      blocks = [{ name: '701 kWh o más (todos)', kwh, rate: r.t4, c: 't4' }];
+    } else {
+      const a = Math.min(kwh, 200);
+      const b = Math.min(Math.max(kwh - 200, 0), 100);
+      const c = Math.max(kwh - 300, 0);
+      if (a > 0) blocks.push({ name: '0 – 200 kWh', kwh: a, rate: r.t1, c: 't1' });
+      if (b > 0) blocks.push({ name: '201 – 300 kWh', kwh: b, rate: r.t2, c: 't2' });
+      if (c > 0) blocks.push({ name: '301 – 700 kWh', kwh: c, rate: r.t3, c: 't3' });
+    }
+    blocks.forEach(x => x.amount = x.kwh * x.rate);
+    const energy = blocks.reduce((s, x) => s + x.amount, 0);
+    const fixed = kwh > 100 ? r.fixed : 0;
+    const total = energy + fixed;
+    return { kwh, blocks, energy, fixed, total, avg: kwh > 0 ? total / kwh : 0 };
+  }
+
+  const fmt = n => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const $ = id => document.getElementById(id);
+
+  // ---------- Dial ----------
+  // Escala 0–800 kWh sobre media circunferencia: 0–200, 201–300, 301–700 y 701 en adelante.
+  const SCALE_MAX = 800;
+  const GSEGS = [[0, 200, 'g1'], [200, 300, 'g2'], [300, 700, 'g3'], [700, 800, 'g4']];
+  const GTICKS = [0, 200, 300, 700];
+  const GC = 150, GR = 112;
+  const gpt = (v, r) => {
+    const th = Math.PI - (v / SCALE_MAX) * Math.PI;
+    return [GC + r * Math.cos(th), GC - r * Math.sin(th)];
+  };
+  const arcPath = (v0, v1, r) => {
+    const [x0, y0] = gpt(v0, r), [x1, y1] = gpt(v1, r);
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  };
+  const needleAngle = v => ((Math.min(Math.max(v, 0), SCALE_MAX) / SCALE_MAX) - 0.5) * 180;
+  const BOLT = 'M153.5 134.5 142 151h7l-2 12.5 12-17h-7.2z';
+
+  function gaugeMain() {
+    let s = '<svg viewBox="0 0 300 176" role="img" aria-label="Dial de consumo con los rangos de la tarifa"><path class="g-track" d="' + arcPath(0, SCALE_MAX, GR) + '"/>';
+    GSEGS.forEach(([a, b, c], i) => {
+      // pequeño espacio entre bloques
+      const g = 1.6;
+      s += `<path class="g-arc" style="stroke:var(--${c})" d="${arcPath(a + (i ? g : 0), b - (i < GSEGS.length - 1 ? g : 0), GR)}"/>`;
+    });
+    GTICKS.forEach(v => {
+      const [x, y] = gpt(v, GR + 24), cs = Math.cos(Math.PI - (v / SCALE_MAX) * Math.PI);
+      const anchor = cs > 0.3 ? 'start' : cs < -0.3 ? 'end' : 'middle';
+      s += `<text class="g-tick" x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="${anchor}">${v}</text>`;
+    });
+    s += '<g id="needle"><path d="M147.5 150 150 62 152.5 150Z" fill="var(--hero-ink)"/></g>';
+    s += '<circle cx="150" cy="150" r="9" fill="var(--hero-bg)" stroke="var(--spark)" stroke-width="3"/>';
+    s += '<text class="g-kwh" id="gaugeKwh" x="150" y="172" text-anchor="middle">0 kWh</text></svg>';
+    $('gaugeMain').innerHTML = s;
+  }
+  function gaugeSplash() {
+    let s = '<svg viewBox="0 0 300 176" aria-hidden="true">';
+    GSEGS.forEach(([a, b, c], i) => {
+      const g = 1.6;
+      s += `<path pathLength="1" class="sp-arc" style="stroke:var(--${c});animation-delay:${(0.05 + i * 0.12).toFixed(2)}s" d="${arcPath(a + (i ? g : 0), b - (i < GSEGS.length - 1 ? g : 0), GR)}"/>`;
+    });
+    s += '<g class="sp-needle"><path d="M147.5 150 150 62 152.5 150Z" fill="var(--hero-ink)"/></g>';
+    s += '<circle cx="150" cy="150" r="9" fill="var(--hero-bg)" stroke="var(--spark)" stroke-width="3"/>';
+    s += '<g class="sp-bolt"><path d="M150.5 106 134 128h10l-3 15 17-23h-10z" fill="var(--spark)"/></g></svg>';
+    $('splashGauge').innerHTML = s;
+  }
+  gaugeMain();
+  gaugeSplash();
+
+  // ---------- Animación de inicio ----------
+  let uiReady = reduce, lastKwh = 0;
+  function setNeedle() {
+    const n = $('needle');
+    if (n) n.style.setProperty('--a', (uiReady ? needleAngle(lastKwh) : -90) + 'deg');
+  }
+  function skipSplash() {
+    const sp = $('splash');
+    if (!sp || sp.classList.contains('skip')) return;
+    sp.classList.add('skip');
+    document.body.classList.add('skipped');
+    setTimeout(start, 250);
+  }
+  function start() {
+    if (uiReady && !reduce) return;
+    uiReady = true;
+    setNeedle();
+    if (lastTotal !== null) setTotal(lastTotal, true);
+  }
+  $('splash').addEventListener('click', skipSplash);
+  if (!reduce) setTimeout(start, 1500);
+
+  // Cifra del total: sube hasta el valor nuevo en vez de saltar.
+  let totalShown = 0, totalRaf = 0, lastTotal = null;
+  function setTotal(val, rated) {
+    const el = $('total');
+    cancelAnimationFrame(totalRaf);
+    if (!rated) { lastTotal = null; totalShown = 0; el.textContent = '—'; return; }
+    lastTotal = val;
+    if (!uiReady) { el.textContent = fmt(0); return; }
+    if (reduce) { totalShown = val; el.textContent = fmt(val); return; }
+    const from = totalShown, t0 = performance.now(), dur = 520;
+    const step = now => {
+      const k = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - k, 3);
+      totalShown = from + (val - from) * e;
+      el.textContent = fmt(totalShown);
+      if (k < 1) totalRaf = requestAnimationFrame(step);
+      else { totalShown = val; el.textContent = fmt(val); }
+    };
+    totalRaf = requestAnimationFrame(step);
+  }
+
+  // ---------- Histórico ----------
+  const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const LS_HIST = 'edenorte_hist_v1';
+  const LS_READ = 'edenorte_readings_v1';
+  let records = [];   // [{ month: '2026-09', kwh, days, paid }]
+  let reads = [];     // [{ t: ms, v: lectura del contador }] en orden ascendente
+  let pendingDelH = null, delTimerH = null;
+  let col = null;     // colección privada del usuario cuando `db` está disponible
+  let metric = 'tot';
+  let pendingDel = null, delTimer = null;
+  let TIPS = [], CHART = { n: 1, slot: 1, ml: 0, W: 1 };
+
+  const fmt1 = n => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const monthShort = k => MESES[+k.slice(5) - 1] + ' ' + k.slice(2, 4);
+  const monthLong = k => MESES[+k.slice(5) - 1] + ' ' + k.slice(0, 4);
+
+  function clean(d) {
+    if (!d) return null;
+    const month = String(d.month || ''), kwh = Number(d.kwh), days = Number(d.days);
+    const paid = d.paid == null ? null : Number(d.paid);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !(kwh > 0) || !(days >= 1)) return null;
+    return { month, kwh, days, paid: paid > 0 ? paid : null };
+  }
+  const sortRecs = list => list.slice().sort((a, b) => (a.month < b.month ? -1 : 1));
+  function loadLocal() {
+    try { const a = JSON.parse(localStorage.getItem(LS_HIST) || '[]'); return Array.isArray(a) ? a.map(clean).filter(Boolean) : []; }
+    catch (e) { return []; }
+  }
+  function saveLocal() { try { localStorage.setItem(LS_HIST, JSON.stringify(records)); } catch (e) {} }
+
+  // Rango normal: promedio de kWh/día de los últimos 12 meses guardados, más o menos su variación.
+  function baseline(list) {
+    const rates = sortRecs(list).slice(-12).map(r => r.kwh / r.days);
+    const n = rates.length;
+    if (!n) return null;
+    const mean = rates.reduce((a, b) => a + b, 0) / n;
+    const sd = n > 1 ? Math.sqrt(rates.reduce((s, x) => s + (x - mean) ** 2, 0) / (n - 1)) : 0;
+    const band = n >= 3 ? Math.max(sd, 0.10 * mean) : 0.15 * mean;
+    return { n, mean, band, low: Math.max(mean - band, 0), high: mean + band };
+  }
+
+  function getCurrent() {
+    const kwh = Math.max(0, parseFloat($('kwh').value) || 0);
+    const sp = spans();
+    const days = sp ? sp.readDays : null;
+    const cycle = Math.max(1, parseInt($('cycle').value, 10) || 30);
+    if (days === null || days < 1 || kwh <= 0) return null;
+    return { kwh, days, cycle, rate: kwh / days, proj: (kwh / days) * cycle };
+  }
+
+  function renderAlert(rate, cycle, projKwh) {
+    const el = $('pAlert'), b = baseline(records);
+    const box = (cls, ico, title, text) => {
+      el.className = 'alert ' + cls;
+      el.setAttribute('role', cls === 'high' ? 'alert' : 'status');
+      el.innerHTML = `<span class="ico" aria-hidden="true">${ico}</span><div><strong>${title}</strong><p>${text}</p></div>`;
+      el.hidden = false;
+    };
+    if (!b) {
+      box('none', 'i', 'Alerta de consumo sin activar', 'Guarda al menos un mes en el histórico para comparar tu consumo por día con lo normal.');
+      return;
+    }
+    const normal = fmt1(b.low) + ' a ' + fmt1(b.high) + ' kWh por día';
+    const monthsTxt = b.n + (b.n === 1 ? ' mes' : ' meses');
+    if (rate > b.high) {
+      const pct = Math.round((rate / b.mean - 1) * 100);
+      box('high', '!', 'Consumo excesivo',
+        `Consumes ${fmt1(rate)} kWh por día, ${pct}% más que tu promedio de ${fmt1(b.mean)} (${monthsTxt}). Lo normal es ${normal}. A este ritmo llegarías a ${Math.round(projKwh)} kWh en ${cycle} días, cuando lo normal serían ${Math.round(b.low * cycle)} a ${Math.round(b.high * cycle)} kWh.`);
+    } else if (rate < b.low) {
+      box('low', '↓', 'Consumo por debajo de lo normal',
+        `Consumes ${fmt1(rate)} kWh por día. Lo normal es ${normal} (promedio de ${monthsTxt}).`);
+    } else {
+      box('ok', '✓', 'Consumo normal',
+        `Consumes ${fmt1(rate)} kWh por día, dentro de lo normal: ${normal} (promedio de ${monthsTxt}).`);
+    }
+  }
+
+  function renderChart(bars, base, cyc, tot) {
+    const W = 480, H = 300, ml = 42, mr = 8, mt = 22, mb = 30;
+    const pw = W - ml - mr, ph = H - mt - mb;
+    const bandLo = base ? (tot ? base.low * cyc : base.low) : 0;
+    const bandHi = base ? (tot ? base.high * cyc : base.high) : 0;
+    const mean = base ? (tot ? base.mean * cyc : base.mean) : 0;
+    const maxV = Math.max(...bars.map(b => b.v), bandHi, 1);
+    const raw = maxV / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), fr = raw / p;
+    const step = (fr <= 1 ? 1 : fr <= 2 ? 2 : fr <= 5 ? 5 : 10) * p;
+    const nt = Math.ceil(maxV / step), top = step * nt;
+    const y = v => mt + ph * (1 - v / top);
+    const n = bars.length, slot = pw / n, bw = Math.min(slot * 0.6, 46);
+    const lab = tot ? (v => String(Math.round(v))) : fmt1;
+    let s = '<defs>' + ['A', 'W'].map(k =>
+      `<pattern id="hatch${k}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="phbg"/><line x1="0" y1="0" x2="0" y2="6" class="ph${k}" stroke-width="2.5"/></pattern>`).join('') + '</defs>';
+    for (let k = 0; k <= nt; k++) {
+      const t = k * step;
+      s += `<line class="gl" x1="${ml}" x2="${W - mr}" y1="${y(t)}" y2="${y(t)}"/><text class="ax" x="${ml - 8}" y="${y(t) + 4}" text-anchor="end">${t.toLocaleString('en-US', { maximumFractionDigits: 1 })}</text>`;
+    }
+    if (base) s += `<rect class="band" x="${ml}" y="${y(bandHi)}" width="${pw}" height="${Math.max(y(bandLo) - y(bandHi), 1)}"/>`;
+    bars.forEach((b, i) => {
+      const x = ml + slot * i + (slot - bw) / 2, yt = y(b.v), y0 = y(0);
+      const r = Math.max(Math.min(4, y0 - yt, bw / 2), 0);
+      const d = `M${x},${y0}V${yt + r}Q${x},${yt} ${x + r},${yt}H${x + bw - r}Q${x + bw},${yt} ${x + bw},${yt + r}V${y0}Z`;
+      s += b.proj
+        ? `<path class="${b.excess ? 'bpw' : 'bpa'}" fill="url(#hatch${b.excess ? 'W' : 'A'})" d="${d}"/>`
+        : `<path class="bh" d="${d}"/>`;
+      s += `<text class="vl" x="${x + bw / 2}" y="${yt - 6}" text-anchor="middle">${lab(b.v)}</text>`;
+      s += `<text class="ax" x="${x + bw / 2}" y="${H - 10}" text-anchor="middle">${b.label}</text>`;
+    });
+    if (base) s += `<line class="avgl" x1="${ml}" x2="${W - mr}" y1="${y(mean)}" y2="${y(mean)}"/>`;
+    bars.forEach((b, i) => {
+      s += `<rect class="hit" tabindex="0" data-i="${i}" role="img" aria-label="${b.tip.join('. ')}" x="${ml + slot * i}" y="${mt}" width="${slot}" height="${ph + mb}"/>`;
+    });
+    TIPS = bars.map(b => b.tip);
+    CHART = { n, slot, ml, W };
+    $('chart').innerHTML = s;
+  }
+
+  function showTip(el) {
+    const i = +el.dataset.i, tip = $('tip');
+    tip.innerHTML = TIPS[i].join('<br>');
+    tip.hidden = false;
+    const pct = (CHART.ml + CHART.slot * (i + 0.5)) / CHART.W * 100;
+    tip.style.left = Math.min(Math.max(pct, 16), 84) + '%';
+  }
+
+  function renderHistory() {
+    const recs = sortRecs(records);
+    const base = baseline(recs);
+    const cyc = Math.max(1, parseInt($('cycle').value, 10) || 30);
+    const cur = getCurrent();
+    const tot = metric === 'tot';
+
+    $('mTot').setAttribute('aria-pressed', String(tot));
+    $('mDay').setAttribute('aria-pressed', String(!tot));
+    $('chartEmpty').hidden = recs.length > 0;
+
+    const bars = recs.slice(-12).map(r => {
+      const rate = r.kwh / r.days;
+      const tip = [monthLong(r.month), r.kwh.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' kWh en ' + r.days + ' días', fmt1(rate) + ' kWh por día'];
+      if (r.paid) tip.push('Pagado RD$' + fmt(r.paid));
+      return { label: monthShort(r.month), v: tot ? r.kwh : rate, tip };
+    });
+    if (cur) {
+      bars.push({
+        label: 'Actual', proj: true, v: tot ? cur.proj : cur.rate,
+        excess: !!(base && cur.rate > base.high),
+        tip: ['Proyección actual', Math.round(cur.proj) + ' kWh en ' + cyc + ' días', fmt1(cur.rate) + ' kWh por día', cur.days + ' días transcurridos']
+      });
+    }
+
+    $('chart').hidden = bars.length === 0;
+    const lg = [];
+    if (recs.length) lg.push('<span><i class="lsw" style="background:var(--t3)"></i>Mes guardado</span>');
+    if (cur) lg.push('<span><i class="lsw hatch"></i>Proyección actual</span>');
+    if (cur && base && cur.rate > base.high) lg.push('<span><i class="lsw warn"></i>Proyección fuera de rango</span>');
+    if (base) lg.push('<span><i class="lsl"></i>Promedio</span>', '<span><i class="lsw bandsw"></i>Rango normal</span>');
+    $('legend').innerHTML = lg.join('');
+    if (bars.length) renderChart(bars, base, cyc, tot);
+
+    $('hRows').innerHTML = recs.length
+      ? recs.slice().reverse().map(r => {
+          const pend = pendingDel === r.month;
+          return `<tr><td>${monthLong(r.month)}</td><td>${r.kwh.toLocaleString('en-US', { maximumFractionDigits: 2 })}</td><td>${r.days}</td><td>${fmt1(r.kwh / r.days)}</td><td>${r.paid ? fmt(r.paid) : '-'}</td><td><button type="button" class="tbtn${pend ? ' warn' : ''}" data-del="${r.month}">${pend ? '¿Borrar?' : 'Borrar'}</button></td></tr>`;
+        }).join('')
+      : '<tr><td colspan="6" style="text-align:left;color:var(--muted)">Sin meses guardados.</td></tr>';
+    $('srcNote').textContent = col
+      ? 'El histórico se guarda en tu cuenta y lo ves igual desde otro dispositivo.'
+      : 'El histórico se guarda solo en este navegador.';
+  }
+
+  async function saveRecord(rec) {
+    const existed = records.some(r => r.month === rec.month);
+    records = sortRecs(records.filter(r => r.month !== rec.month).concat(rec));
+    if (col) {
+      try { await col.doc(rec.month).set(rec); return existed; } catch (e) { col = null; }
+    }
+    saveLocal();
+    return existed;
+  }
+  async function deleteRecord(month) {
+    records = records.filter(r => r.month !== month);
+    if (col) {
+      try { await col.doc(month).delete(); return; } catch (e) { col = null; }
+    }
+    saveLocal();
+  }
+
+  // Días enteros entre la fecha de facturación (YYYY-MM-DD) y hoy, en hora local.
+  function dayDiff(iso, now = new Date()) {
+    if (!iso) return null;
+    const [y, m, d] = iso.split('-').map(Number);
+    if (!y || !m || !d) return null;
+    const a = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const b = Date.UTC(y, m - 1, d);
+    return Math.round((a - b) / 86400000);
+  }
+
+  const pad2 = n => String(n).padStart(2, '0');
+  function isoToday() { const n = new Date(); return n.getFullYear() + '-' + pad2(n.getMonth() + 1) + '-' + pad2(n.getDate()); }
+  function isoDate(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
+  // readDays: días de la facturación a la lectura. elapsed: días de la facturación a hoy. since: días desde la lectura.
+  function spans() {
+    const bd = $('bdate').value;
+    if (!bd) return null;
+    const rd = $('rdate').value || isoToday();
+    const elapsed = dayDiff(bd);
+    const readDays = dayDiff(bd, isoDate(rd));
+    if (elapsed === null || readDays === null) return null;
+    return { readDays, elapsed, since: elapsed - readDays };
+  }
+
+  // ---------- Corte del ciclo ----------
+  // La proyección se detiene el día de facturación a las 7:00 a.m. y queda el
+  // resultado del consumo promediado (ritmo diario × días del ciclo).
+  const BILL_HOUR = 7;
+  const cycleDays = () => Math.max(1, parseInt($('cycle').value, 10) || 30);
+  // Fin del ciclo actual: fecha de facturación + un ciclo (sin saltar ciclos).
+  function cycleEnd(now = new Date()) {
+    const bd = $('bdate').value;
+    if (!bd) return null;
+    const base = isoDate(bd);
+    if (isNaN(base.getTime())) return null;
+    return new Date(base.getFullYear(), base.getMonth(), base.getDate() + cycleDays());
+  }
+  // Próxima facturación: el fin de ciclo avanzando ciclos hasta llegar a hoy o más allá (para el aviso).
+  function nextBill(now = new Date()) {
+    let bill = cycleEnd(now);
+    if (!bill) return null;
+    const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const n = cycleDays();
+    let guard = 0;
+    while (bill.getTime() < today0 && guard++ < 730) {
+      bill = new Date(bill.getFullYear(), bill.getMonth(), bill.getDate() + n);
+    }
+    return bill;
+  }
+  // Momento exacto en que se detiene la proyección: día de facturación a las 7:00 a.m.
+  function cutoffMs() {
+    const end = cycleEnd();
+    if (!end) return null;
+    return new Date(end.getFullYear(), end.getMonth(), end.getDate(), BILL_HOUR, 0, 0).getTime();
+  }
+  function cutoffPassed() { const c = cutoffMs(); return c !== null && Date.now() >= c; }
+  const fmtDayLong = ms => new Date(ms).toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  // Monto a hoy: toma el ritmo diario de la lectura y lo lleva hasta la fecha actual.
+  function renderToday(fianza) {
+    const p = $('todayPanel'), sp = spans();
+    const kwh = Math.max(0, parseFloat($('kwh').value) || 0);
+    const show = !!(sp && sp.readDays >= 1 && sp.since >= 1 && kwh > 0);
+    p.hidden = !show;
+    $('heroLbl').textContent = show ? 'Total a la fecha de la lectura' : 'Total estimado a pagar';
+    $('tLbl').textContent = 'Monto a hoy';
+    if (!show) return;
+    const cyc = cycleDays();
+    const passed = cutoffPassed();
+    const end = cycleEnd();
+    // El consumo se promedia hasta el día de facturación: no sigue creciendo después.
+    const rate = kwh / sp.readDays, est = rate * Math.min(Math.max(sp.elapsed, 0), cyc);
+    const c = calc(est, R);
+    const dfmt = d => d.toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' });
+    $('tAmt').textContent = ratesOk() ? fmt(c.total + fianza) : '—';
+    $('tDate').textContent = dfmt(new Date());
+    $('tKwh').textContent = fmt1(est) + ' kWh';
+    $('tSince').textContent = sp.since;
+    $('tRate').textContent = fmt1(rate) + ' kWh';
+    const over700 = est > 700 ? ' Pasaste de 700 kWh, así que todos los kilos se cobran al precio del último rango.' : '';
+    if (passed) {
+      $('tLbl').textContent = 'Resultado · consumo promediado';
+      $('tHint').textContent = 'Proyección detenida el ' + dfmt(end) + ' a las 7:00 a.m., día de facturación. '
+        + 'Consumo promediado del ciclo: ' + Math.round(est) + ' kWh (RD$ ' + fmt(c.total + fianza) + ').' + over700
+        + (sp.elapsed > cyc ? ' Actualiza la fecha de facturación para proyectar el ciclo siguiente.' : '');
+    } else {
+      $('tHint').textContent = 'Tus ' + kwh.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' kWh son del ' + dfmt(isoDate($('rdate').value)) + '. Con el mismo ritmo diario, a hoy llevarías unos ' + Math.round(est) + ' kWh.' + over700;
+    }
+  }
+
+  // ---------- Lecturas con hora: consumo por hora y proyección ----------
+  const fmtNum = n => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const fmtDT = ms => new Date(ms).toLocaleString('es-DO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const dtLocal = (d = new Date()) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  function parseDT(v) { const t = new Date(v).getTime(); return isFinite(t) ? t : null; }
+
+  function cleanReads(a) {
+    if (!Array.isArray(a)) return [];
+    const out = [];
+    a.forEach(r => {
+      const t = Number(r && r.t), v = Number(r && r.v);
+      if (isFinite(t) && t > 0 && isFinite(v) && v >= 0) out.push({ t, v });
+    });
+    out.sort((x, y) => x.t - y.t);
+    return out.filter((r, i, arr) => i === 0 || r.t !== arr[i - 1].t);
+  }
+  function loadReads() {
+    try { return cleanReads(JSON.parse(localStorage.getItem(LS_READ) || '[]')); }
+    catch (e) { return []; }
+  }
+  function saveReads() { try { localStorage.setItem(LS_READ, JSON.stringify(reads)); } catch (e) {} }
+
+  // Promedio ponderado: kWh totales entre lecturas válidas dividido por las horas totales.
+  function hourlyStats() {
+    let hours = 0, kwh = 0, iv = null;
+    for (let i = 1; i < reads.length; i++) {
+      const dt = (reads[i].t - reads[i - 1].t) / 3600000;
+      const dv = reads[i].v - reads[i - 1].v;
+      if (!(dt > 0) || dv < 0) continue;
+      hours += dt; kwh += dv;
+      iv = { dt, dv, a: reads[i - 1], b: reads[i] };
+    }
+    return { hours, kwh, avg: hours > 0 ? kwh / hours : 0, iv };
+  }
+
+  function renderHourly(fianza) {
+    const st = hourlyStats();
+    const rated = ratesOk();
+    $('hrHint').hidden = reads.length > 0;
+    $('hrWait').hidden = reads.length !== 1;
+    $('hrBody').hidden = !(reads.length >= 2 && st.hours > 0);
+
+    const ivs = [];
+    for (let i = 1; i < reads.length; i++) {
+      const dt = (reads[i].t - reads[i - 1].t) / 3600000;
+      const dv = reads[i].v - reads[i - 1].v;
+      ivs[i] = dt > 0 && dv >= 0 ? { dt, dv } : null;
+    }
+    $('hrRows').innerHTML = reads.length
+      ? reads.map((r, i) => {
+          const iv = i > 0 ? ivs[i] : null;
+          const pend = pendingDelH === r.t;
+          return `<tr><td>${fmtDT(r.t)}</td><td>${fmtNum(r.v)}</td><td>${iv ? fmtNum(iv.dv) : '—'}</td><td>${iv ? fmt1(iv.dt) : '—'}</td><td>${iv ? fmt(iv.dv / iv.dt) : '—'}</td><td><button type="button" class="tbtn${pend ? ' warn' : ''}" data-hrdel="${r.t}">${pend ? '¿Borrar?' : 'Borrar'}</button></td></tr>`;
+        }).reverse().join('')
+      : '<tr><td colspan="6" style="text-align:left;color:var(--muted)">Sin lecturas registradas. Escribe la lectura del contador y pulsa «Registrar lectura con hora».</td></tr>';
+
+    if (st.hours <= 0) return;
+
+    const cycle = Math.max(1, parseInt($('cycle').value, 10) || 30);
+    const daily = st.avg * 24;
+    const sp = spans();
+    const kwhNow = Math.max(0, parseFloat($('kwh').value) || 0);
+    // Proyección: lo ya consumido en el ciclo más el ritmo por hora hasta el cierre.
+    let projKwh = daily * cycle;
+    let basis = 'Proyección para un ciclo de ' + cycle + ' días a tu ritmo por hora.';
+    if (sp && sp.readDays >= 1 && kwhNow > 0) {
+      projKwh = kwhNow + daily * Math.max(cycle - sp.readDays, 0);
+      basis = 'Proyección al cierre: tus ' + fmtNum(kwhNow) + ' kWh del ciclo más el ritmo por hora durante los ' + Math.max(cycle - sp.readDays, 0) + ' días que faltan.';
+    }
+    const proj = calc(projKwh, R);
+    const price = rated && projKwh > 0 ? proj.total / projKwh : 0;
+
+    // Pago promedio de un ciclo/mes completo, derivado solo del ritmo por hora.
+    const monthKwh = daily * cycle;
+    const monthC = calc(monthKwh, R);
+    $('hrMonth').textContent = rated ? fmt(monthC.total + fianza) : '—';
+    $('hrMonthKwh').textContent = Math.round(monthKwh).toLocaleString('en-US') + ' kWh';
+    $('hrMonthHint').textContent = rated
+      ? fmt1(st.avg) + ' kWh/h × 24 h × ' + cycle + ' días = ' + fmtNum(monthKwh) + ' kWh al mes (tarifa ' + (tariff === 'bts2' ? 'BTS-2' : 'BTS-1') + ').' + (fianza > 0 ? ' Incluye cargo fijo y fianza.' : ' Incluye cargo fijo.')
+      : 'Completa BTS-1 o BTS-2 y el monto base para ver el costo.';
+    const mh = $('hrMonthHist');
+    const paidRecs = records.filter(r => r.paid > 0).slice(-12);
+    if (paidRecs.length) {
+      const avgPaid = paidRecs.reduce((s, r) => s + r.paid, 0) / paidRecs.length;
+      const nowMonth = monthC.total + fianza;
+      mh.hidden = false;
+      mh.textContent = 'Promedio pagado en tus ' + paidRecs.length + (paidRecs.length === 1 ? ' mes guardado' : ' meses guardados') + ': RD$' + fmt(avgPaid) + '.' +
+        (rated ? ' Con este ritmo pagarías ' + fmt(Math.abs(nowMonth - avgPaid)) + ' ' + (nowMonth >= avgPaid ? 'más' : 'menos') + '.' : '');
+    } else mh.hidden = true;
+
+    $('hrAvg').textContent = fmt1(st.avg);
+    $('hrSum').textContent = fmtNum(st.kwh) + ' kWh en ' + fmt1(st.hours) + ' horas, entre las lecturas registradas.';
+    $('hrHours').textContent = fmt1(st.hours);
+    $('hrKwh').textContent = fmtNum(st.kwh);
+    $('hrCostH').textContent = rated ? fmt(st.avg * price) : '—';
+    $('hrCostD').textContent = rated ? fmt(daily * price) : '—';
+    $('hrProjKwh').textContent = Math.round(projKwh).toLocaleString('en-US') + ' kWh';
+    $('hrProjTot').textContent = rated ? fmt(proj.total + fianza) : '—';
+
+    const n1 = $('hrNote'), n2 = $('hrNote2');
+    if (st.iv) {
+      n1.hidden = false;
+      n1.textContent = 'Último intervalo: del ' + fmtDT(st.iv.a.t) + ' al ' + fmtDT(st.iv.b.t) + ' → ' + fmtNum(st.iv.dv) + ' kWh en ' + fmt1(st.iv.dt) + ' h (' + fmt(st.iv.dv / st.iv.dt) + ' kWh/h).';
+    } else n1.hidden = true;
+    n2.hidden = false;
+    n2.textContent = basis + (projKwh > 700 ? ' Pasas de 700 kWh, así que todos los kilos se cobran a RD$' + fmt(R.t4) + '.' : '');
+  }
+
+  // ---------- Lectura proyectada del medidor en vivo ----------
+  // Parte de la última lectura registrada y le suma ritmo promedio (kWh/h) × horas transcurridas.
+  let LIVE = null, liveShown = '';
+  function liveModel() {
+    if (!reads.length) return null;
+    const a = reads[reads.length - 1], st = hourlyStats();
+    if (st.hours > 0) return { a, rate: st.avg, src: 'hourly', hours: st.hours };
+    const cur = getCurrent();
+    if (cur) return { a, rate: cur.rate / 24, src: 'pace', daily: cur.rate };
+    return { a, rate: 0, src: null };
+  }
+  function odoHTML(v) {
+    const [i, d] = Math.max(v, 0).toFixed(2).split('.');
+    return [...i.padStart(6, '0')].map(c => '<i>' + c + '</i>').join('') + '<b>.</b>' + [...d].map(c => '<i class="d">' + c + '</i>').join('');
+  }
+  function fmtAgo(h) {
+    const m = Math.round(h * 60);
+    if (m < 60) return m + ' min';
+    if (h < 48) return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+    return fmt1(h / 24) + ' días';
+  }
+  function renderLive() {
+    LIVE = liveModel();
+    $('livePanel').hidden = !LIVE;
+    if (!LIVE) return;
+    const ok = !!LIVE.src;
+    $('lvBody').hidden = !ok; $('lvWait').hidden = ok;
+    if (!ok) return;
+    $('lvBase').textContent = fmtNum(LIVE.a.v) + ' kWh · ' + fmtDT(LIVE.a.t);
+    $('lvRate').textContent = fmt(LIVE.rate) + ' kWh/h';
+    $('lvHint').textContent = LIVE.src === 'hourly'
+      ? 'Promedio ponderado de ' + fmt1(LIVE.hours) + ' h registradas: ' + fmt(LIVE.rate) + ' kWh/h (' + fmt1(LIVE.rate * 24) + ' kWh/día).'
+      : 'Aún no hay dos lecturas con hora: uso tu ritmo del ciclo (' + fmt1(LIVE.daily) + ' kWh/día ÷ 24).';
+    liveShown = '';
+    tickLive();
+  }
+  function tickLive() {
+    if (!LIVE || !LIVE.src) return;
+    const nowMs = Date.now();
+    const cut = cutoffMs();
+    const frozen = cut !== null && nowMs >= cut;
+    // El día de facturación a las 7:00 a.m. la proyección se detiene.
+    const hrs = Math.max((frozen ? cut : nowMs) - LIVE.a.t, 0) / 3600000;
+    const delta = LIVE.rate * hrs, proj = LIVE.a.v + delta;
+    const h = odoHTML(proj);
+    if (h !== liveShown) {
+      liveShown = h;
+      $('odo').innerHTML = h;
+      $('odo').setAttribute('aria-label', 'Lectura proyectada: ' + proj.toFixed(2) + ' kWh');
+    }
+    $('lvAgo').textContent = fmtAgo(Math.max(nowMs - LIVE.a.t, 0) / 3600000);
+    $('lvDelta').textContent = delta.toFixed(3) + ' kWh';
+    const cutEl = $('lvCut');
+    const ctxt = frozen ? 'Proyección detenida el ' + fmtDayLong(cut) + ' a las 7:00 a.m., día de facturación: la lectura ya no sube. Consumo promediado del ciclo arriba en «Monto a hoy».' : '';
+    if (cutEl.textContent !== ctxt) { cutEl.textContent = ctxt; cutEl.hidden = !ctxt; }
+    const real = parseFloat($('lvReal').value), df = $('lvDiff');
+    if (!(real >= 0)) { df.textContent = ''; return; }
+    if (real < LIVE.a.v) { df.textContent = 'La lectura real es menor que la última registrada (' + fmtNum(LIVE.a.v) + ').'; return; }
+    const d = real - proj, used = real - LIVE.a.v;
+    df.textContent = (Math.abs(d) < 0.005 ? 'Coincide con la proyección.' : 'Real − proyectada: ' + (d > 0 ? '+' : '−') + Math.abs(d).toFixed(2) + ' kWh (' + (d > 0 ? 'consumes más' : 'consumes menos') + ' de lo proyectado).')
+      + ' Consumo real desde el registro: ' + used.toFixed(2) + ' kWh vs ' + delta.toFixed(2) + ' proyectado.';
+  }
+  setInterval(tickLive, 1000);
+  $('lvReal').addEventListener('input', tickLive);
+  $('lvReg').addEventListener('click', () => {
+    const real = parseFloat($('lvReal').value);
+    if (!(real >= 0)) { $('lvDiff').textContent = 'Escribe la lectura real que muestra el display.'; return; }
+    setReadingFields(String(real), null);
+    $('rdate').value = isoToday();
+    $('hrWhen').value = dtLocal(); save();
+    $('hrAdd').click();
+    $('lvDiff').textContent = $('hrMsg').textContent;
+  });
+
+  function renderPace(r, fianza) {
+    const now = new Date();
+    const sp = spans();
+    const days = sp ? sp.readDays : null;
+    const elapsed = sp ? sp.elapsed : 0;
+    const cycle = Math.max(1, parseInt($('cycle').value, 10) || 30);
+    const ok = days !== null && days >= 1;
+    $('pHint').hidden = ok;
+    $('pBody').hidden = !ok;
+    if (!ok) return;
+
+    const daily = r.kwh / days;
+    const projKwh = daily * cycle;
+    const proj = calc(projKwh, R);
+    const left = Math.max(cycle - elapsed, 0);
+    renderAlert(daily, cycle, projKwh);
+
+    $('pDaily').textContent = daily.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    $('pToday').textContent = now.toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' });
+    $('pDays').textContent = elapsed;
+    $('pLeft').textContent = left;
+    $('pCost').textContent = ratesOk() ? fmt(r.total / days) : '—';
+    $('pProjKwh').textContent = Math.round(projKwh).toLocaleString('en-US') + ' kWh';
+    $('pProjTotal').textContent = ratesOk() ? fmt(proj.total + fianza) : '—';
+
+    const n = $('pNote');
+    n.hidden = false;
+    const passed = cutoffPassed();
+    if (passed) {
+      n.textContent = 'Proyección detenida el ' + fmtDayLong(cycleEnd()) + ' a las 7:00 a.m., día de facturación: '
+        + 'consumo promediado de ' + Math.round(projKwh) + ' kWh → RD$ ' + fmt(proj.total + fianza) + '.'
+        + (projKwh > 700 ? ' Pasando de 700 kWh, todos los kilos se cobran a RD$' + fmt(R.t4) + '.' : '')
+        + (elapsed > cycle ? ' Actualiza la fecha de facturación para proyectar el ciclo siguiente.' : '');
+    } else if (elapsed > cycle) {
+      n.textContent = 'Ya pasaron más días que el ciclo de ' + cycle + '. Revisa que la fecha sea la de tu última facturación.';
+    } else if (projKwh > 700) {
+      n.textContent = 'A este ritmo llegarías a ' + Math.round(projKwh) + ' kWh. Pasando de 700, todos los kilos se cobran a RD$' + fmt(R.t4) + '. Para quedarte en 700 puedes consumir hasta ' + (Math.max(700 - Math.max(r.kwh, daily * elapsed), 0) / Math.max(left, 1)).toFixed(1) + ' kWh por día los ' + left + ' días que faltan.';
+    } else {
+      n.textContent = 'Proyección con ciclo de ' + cycle + ' días, si mantienes el mismo consumo diario.';
+    }
+  }
+
+  function render() {
+    const r = calc($('kwh').value, R);
+    const fianza = Math.max(0, parseFloat($('fianza').value) || 0);
+    const grand = r.total + fianza;
+    const rated = ratesOk();
+    setTotal(grand, rated);
+    $('avg').textContent = rated ? fmt(r.avg) : '—';
+    $('energy').textContent = rated ? fmt(r.energy) : '—';
+    $('fixed').textContent = rated ? fmt(r.fixed) : '—';
+    $('fianzaOut').textContent = fmt(fianza);
+    renderPace(r, fianza);
+    renderToday(fianza);
+    renderHourly(fianza);
+    renderLive();
+    renderHistory();
+
+    lastKwh = r.kwh;
+    setNeedle();
+    const gk = $('gaugeKwh');
+    if (gk) gk.textContent = r.kwh.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' kWh';
+
+    let html = r.blocks.map(b =>
+      `<tr><td><span class="sw" style="background:var(--${b.c})"></span>${b.name}</td><td>${b.kwh.toLocaleString('en-US', { maximumFractionDigits: 2 })}</td><td>${fmt(b.rate)}</td><td>${fmt(b.amount)}</td></tr>`
+    ).join('');
+    if (!r.blocks.length) html = '<tr><td colspan="4" style="text-align:left;color:var(--muted)">Escribe un consumo para ver el desglose.</td></tr>';
+    html += `<tr><td>Cargo fijo${r.kwh > 100 ? '' : ' (no aplica hasta 100 kWh)'}</td><td></td><td></td><td>${fmt(r.fixed)}</td></tr>`;
+    html += `<tr><td>Fianza por consumo</td><td></td><td></td><td>${fmt(fianza)}</td></tr>`;
+    html += `<tr class="sum"><td>Total</td><td></td><td></td><td>${fmt(grand)}</td></tr>`;
+    if (!rated) html = '<tr><td colspan="4" style="text-align:left;color:var(--muted)">Escribe los precios de esta tarifa en «Ajustar tarifas» para ver el desglose.</td></tr>';
+    $('rows').innerHTML = html;
+
+    const n = $('notice');
+    if (!rated) {
+      n.hidden = true;
+    } else if (r.kwh > 700) {
+      n.hidden = false;
+      n.textContent = 'Con 701 kWh o más, todos los kilos se cobran a RD$' + fmt(R.t4) + '. Por eso la factura sube de golpe al pasar de 700.';
+    } else if (r.kwh > 650) {
+      n.hidden = false;
+      n.textContent = 'Estás cerca de 700 kWh. Al pasar de 700, todos los kilos se cobran a RD$' + fmt(R.t4) + ' y el total salta.';
+    } else {
+      n.hidden = true;
+    }
+
+    document.querySelectorAll('.chip').forEach(c =>
+      c.setAttribute('aria-pressed', String(Number(c.dataset.v) === r.kwh)));
+    syncReminder();
+  }
+
+  [100, 200, 300, 500, 700, 701].forEach(v => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.dataset.v = v; b.textContent = v;
+    b.addEventListener('click', () => { $('kwh').value = v; $('rdate').value = isoToday(); save(); render(); });
+    $('chips').appendChild(b);
+  });
+
+  const map = { r1: 't1', r2: 't2', r3: 't3', r4: 't4', rf: 'fixed' };
+  function fillRates() { for (const id in map) $(id).value = R[map[id]] || ''; }
+  function saveRates() { try { localStorage.setItem('edenorte_rates_' + tariff, JSON.stringify(R)); } catch (e) {} }
+  function syncTariffUI() {
+    $('tBts1').setAttribute('aria-pressed', String(tariff === 'bts1'));
+    $('tBts2').setAttribute('aria-pressed', String(tariff === 'bts2'));
+    $('tag').textContent = TARIFFS[tariff].tag;
+    const noPrices = !ratesOk();
+    const noFixed = tariff === 'bts2' && !(R.fixed > 0);
+    const n = $('tarNote');
+    n.hidden = !(noPrices || noFixed);
+    const why = noPrices
+      ? 'Faltan los precios por kWh de esta tarifa. Escríbelos en «Ajustar tarifas».'
+      : 'Falta el cargo fijo de BTS-2. Escríbelo en «Ajustar tarifas» con el que aparece en tu factura. Mientras tanto el total no lo incluye.';
+    n.innerHTML = why + ' <a href="#" data-tabgo="set">Abrir «Ajustar tarifas»</a>';
+    if (noPrices || noFixed) $('adj').open = true;
+  }
+  function setTariff(t) {
+    tariff = t; R = RATES[t];
+    try { localStorage.setItem('edenorte_tariff', t); } catch (e) {}
+    fillRates(); syncTariffUI(); render();
+  }
+  $('tBts1').addEventListener('click', () => setTariff('bts1'));
+  $('tBts2').addEventListener('click', () => setTariff('bts2'));
+  for (const id in map) {
+    $(id).addEventListener('input', e => {
+      const v = parseFloat(e.target.value);
+      R[map[id]] = isNaN(v) || v < 0 ? 0 : v;
+      saveRates(); syncTariffUI(); render();
+    });
+  }
+  $('reset').addEventListener('click', () => {
+    Object.assign(R, TARIFFS[tariff].defaults);
+    try { localStorage.removeItem('edenorte_rates_' + tariff); } catch (e) {}
+    fillRates(); syncTariffUI(); render();
+  });
+  const SAVED = ['kwh', 'bdate', 'rdate', 'cycle', 'fianza', 'rAnt', 'rAct', 'hrVal'];
+  function save() {
+    try { SAVED.forEach(id => localStorage.setItem('edenorte_' + id, $(id).value)); } catch (e) {}
+  }
+  SAVED.forEach(id => $(id).addEventListener('input', () => { save(); render(); }));
+  // Al escribir kWh nuevos, la lectura pasa a ser de hoy.
+  $('kwh').addEventListener('input', () => { $('rdate').value = isoToday(); save(); render(); });
+
+  // ---------- Modo: kilos directos o lecturas del medidor ----------
+  let mode = 'kwh';
+  function applyReadings() {
+    if (mode !== 'read') return;
+    const msg = $('readMsg');
+    const a = parseFloat($('rAnt').value), b = parseFloat($('rAct').value);
+    if (!(a >= 0) || !(b >= 0)) {
+      msg.hidden = false; msg.style.color = '';
+      msg.textContent = 'Escribe las dos lecturas del contador: la de tu factura (anterior) y la de hoy (actual).';
+      return;
+    }
+    if (b < a) {
+      msg.hidden = false; msg.style.color = 'var(--t4)';
+      msg.textContent = 'La lectura actual es menor que la anterior. Revisa los números o si el contador se reinició.';
+      $('kwh').value = '';
+      save(); render();
+      return;
+    }
+    msg.hidden = true; msg.style.color = '';
+    $('kwh').value = Math.round((b - a) * 100) / 100;
+    setReadingFields(String(b), null);
+    save(); render();
+  }
+  function setMode(m, persist) {
+    mode = m === 'read' ? 'read' : 'kwh';
+    $('mKwh').setAttribute('aria-pressed', String(mode === 'kwh'));
+    $('mRead').setAttribute('aria-pressed', String(mode === 'read'));
+    $('readBox').hidden = mode !== 'read';
+    $('chips').hidden = mode === 'read';
+    $('kwh').readOnly = mode === 'read';
+    $('kwhLbl').textContent = mode === 'read'
+      ? 'Kilos consumidos (lectura actual − anterior)'
+      : 'Kilos consumidos (kWh)';
+    if (persist !== false) { try { localStorage.setItem('edenorte_mode', mode); } catch (e) {} }
+    if (mode === 'read') applyReadings();
+    else { $('readMsg').hidden = true; $('readMsg').style.color = ''; render(); }
+  }
+  $('mKwh').addEventListener('click', () => setMode('kwh'));
+  $('mRead').addEventListener('click', () => setMode('read'));
+  ['rAnt', 'rAct'].forEach(id => $(id).addEventListener('input', () => { save(); applyReadings(); }));
+
+  // ---------- Lectura actual sincronizada en todas las pestañas ----------
+  // Cualquier campo con la lectura actual (Calcular · Medidor) espeja a los demás.
+  const READ_FIELDS = ['rAct', 'hrVal', 'lvReal'];
+  let readLock = false;
+  function setReadingFields(val, except) {
+    if (readLock) return;
+    readLock = true;
+    READ_FIELDS.forEach(id => { if (id !== except) $(id).value = val; });
+    readLock = false;
+  }
+  function syncReadingFrom(id) { setReadingFields($(id).value, id); }
+  READ_FIELDS.forEach(id => $(id).addEventListener('input', () => {
+    syncReadingFrom(id);
+    // Al actualizar la lectura actual del contador, la fecha de lectura pasa a ser hoy.
+    $('rdate').value = isoToday();
+    save();
+    if (mode === 'read' && id !== 'rAct') applyReadings();
+  }));
+
+  // ---------- Registrar lectura con hora ----------
+  $('hrAdd').addEventListener('click', () => {
+    const msg = $('hrMsg');
+    const v = parseFloat($('hrVal').value);
+    const t = parseDT($('hrWhen').value);
+    if (!(v >= 0)) {
+      msg.style.color = 'var(--t4)'; msg.textContent = 'Escribe la lectura del contador.';
+      return;
+    }
+    if (t === null) {
+      msg.style.color = 'var(--t4)'; msg.textContent = 'Escribe la fecha y hora del registro.';
+      return;
+    }
+    const last = reads[reads.length - 1];
+    if (last && t <= last.t) {
+      msg.style.color = 'var(--t4)';
+      msg.textContent = 'La hora debe ser posterior al último registro (' + fmtDT(last.t) + ').';
+      return;
+    }
+    if (last && v < last.v) {
+      msg.style.color = 'var(--t4)';
+      msg.textContent = 'La lectura es menor que la anterior (' + fmtNum(last.v) + '). Revisa el número o si el contador se reinició.';
+      return;
+    }
+    reads.push({ t, v });
+    saveReads();
+    msg.style.color = '';
+    msg.textContent = 'Registrado: ' + fmtDT(t) + ' con ' + fmtNum(v) + ' kWh.';
+    $('hrWhen').value = dtLocal();
+    render();
+  });
+  $('hrRows').addEventListener('click', e => {
+    const b = e.target.closest('[data-hrdel]');
+    if (!b) return;
+    const t = Number(b.dataset.hrdel);
+    clearTimeout(delTimerH);
+    if (pendingDelH === t) {
+      pendingDelH = null;
+      reads = reads.filter(r => r.t !== t);
+      saveReads();
+    } else {
+      pendingDelH = t;
+      delTimerH = setTimeout(() => { pendingDelH = null; render(); }, 3000);
+    }
+    render();
+  });
+  ['hrVal', 'hrWhen'].forEach(id => $(id).addEventListener('input', () => { $('hrMsg').textContent = ''; }));
+
+  // ---------- Puente web: avisos en el navegador (iPhone/Android/escritorio) ----------
+  // En la APK existe window.CalcBridge (Java). En la web se usa la API de
+  // Notificaciones (o un aviso en pantalla si el navegador no la permite).
+  const HAS_NATIVE = !!window.CalcBridge;
+  const WebBridge = (function () {
+    const KEY = 'edenorte_web_remind', KEY_SHOWN = 'edenorte_web_remind_shown';
+    let timer = null;
+
+    function toast(title, body) {
+      let t = document.getElementById('webToast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'webToast';
+        t.setAttribute('role', 'alert');
+        t.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));'
+          + 'z-index:99;display:none;background:#0B2A2C;color:#F2F7FB;padding:14px 16px;border-radius:14px;'
+          + 'box-shadow:0 8px 24px rgba(0,0,0,.35);font:14px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;';
+        document.body.appendChild(t);
+      }
+      t.innerHTML = '<b></b><span></span>';
+      t.querySelector('b').textContent = title;
+      t.querySelector('span').textContent = ' ' + body;
+      t.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { t.style.display = 'none'; }, 15000);
+    }
+
+    function show(title, body) {
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try { new Notification(title, { body: body }); return; } catch (e) {}
+        }
+      } catch (e) {}
+      if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+        navigator.serviceWorker.getRegistration().then(reg => {
+          if (reg) { try { reg.showNotification(title, { body: body }); return; } catch (e) {} }
+          toast(title, body);
+        }).catch(() => toast(title, body));
+        return;
+      }
+      toast(title, body);
+    }
+
+    // Dispara el aviso cuando toca (mientras la app esté abierta) y lo marca
+    // como mostrado para no repetirlo en cada render.
+    function arm(p) {
+      clearTimeout(timer);
+      if (!p || !p.atMillis) return;
+      try {
+        if (Number(localStorage.getItem(KEY_SHOWN) || 0) >= (p.billMillis || 0)) return;
+      } catch (e) {}
+      const fire = () => {
+        if (Date.now() >= p.atMillis) {
+          try { localStorage.setItem(KEY_SHOWN, String(p.billMillis || p.atMillis)); } catch (e) {}
+          show(p.title, p.body);
+        } else {
+          timer = setTimeout(fire, Math.min(Math.max(p.atMillis - Date.now(), 1000), 2147483000));
+        }
+      };
+      timer = setTimeout(fire, Math.min(Math.max(p.atMillis - Date.now(), 1000), 2147483000));
+    }
+
+    return {
+      schedule: function (json) {
+        try {
+          const p = JSON.parse(json);
+          if (!p || !p.atMillis) return -1;
+          try { localStorage.setItem(KEY, json); } catch (e) {}
+          arm(p);
+          return p.id || 1;
+        } catch (e) { return -1; }
+      },
+      cancel: function () {
+        clearTimeout(timer);
+        try { localStorage.removeItem(KEY); localStorage.removeItem(KEY_SHOWN); } catch (e) {}
+      },
+      notifyNow: function (json) {
+        try {
+          const p = JSON.parse(json);
+          show(p.title || 'Aviso de consumo', p.body || '');
+          return 1;
+        } catch (e) { return -1; }
+      },
+      canNotify: function () {
+        try { return 'Notification' in window && Notification.permission === 'granted'; } catch (e) { return false; }
+      },
+      askPermission: function () {
+        try {
+          if ('Notification' in window && Notification.permission === 'default' && Notification.requestPermission) {
+            const r = Notification.requestPermission();
+            if (r && r.catch) r.catch(() => {});
+          }
+        } catch (e) {}
+      }
+    };
+  })();
+  if (!HAS_NATIVE) window.CalcBridge = WebBridge;
+
+  // ---------- Aviso: un día antes de la próxima fecha de facturación ----------
+  let remindOn = false;
+  const REMIND_ID = 1;
+  const fmtDay = ms => new Date(ms).toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' });
+  const dayNum = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+  function planReminder() {
+    const billDate = nextBill();
+    if (!billDate) return null;
+    const now = new Date();
+    // El aviso se lanza a las 9:00 del día antes de la fecha de facturación.
+    const remind = new Date(billDate.getFullYear(), billDate.getMonth(), billDate.getDate() - 1, 9, 0, 0);
+    const scheduled = remind.getTime() > now.getTime();
+    return {
+      when: scheduled ? remind.getTime() : now.getTime() + 15000,
+      bill: billDate.getTime(),
+      scheduled
+    };
+  }
+
+  function remindTitle(billMs) {
+    const diff = Math.round((dayNum(new Date(billMs)) - dayNum(new Date())) / 86400000);
+    if (diff <= 0) return 'Hoy es tu fecha de facturación';
+    if (diff === 1) return 'Mañana es tu fecha de facturación';
+    return 'Factura de luz: ' + fmtDay(billMs);
+  }
+
+  function remindBody(billMs) {
+    const kwh = Math.max(0, parseFloat($('kwh').value) || 0);
+    const fianza = Math.max(0, parseFloat($('fianza').value) || 0);
+    let s = 'Tu factura sale el ' + fmtDay(billMs) + '. Revisa la lectura del contador y los kWh consumidos para saber cuánto pagar.';
+    if (kwh > 0 && ratesOk()) s += ' Con tus kWh actuales el estimado es RD$ ' + fmt(calc(kwh, R).total + fianza) + '.';
+    return s;
+  }
+
+  function syncReminder() {
+    const btn = $('remBtn'), msg = $('remMsg');
+    if (!remindOn) { btn.setAttribute('aria-pressed', 'false'); return; }
+    const b = window.CalcBridge;
+    if (!b) {
+      remindOn = false;
+      try { localStorage.setItem('edenorte_remind', '0'); } catch (e) {}
+      btn.setAttribute('aria-pressed', 'false');
+      msg.textContent = 'Los avisos solo funcionan en la app instalada.';
+      return;
+    }
+    btn.setAttribute('aria-pressed', 'true');
+    const plan = planReminder();
+    if (!plan) { msg.textContent = 'Pon la fecha de facturación para programar el aviso.'; return; }
+    b.schedule(JSON.stringify({
+      atMillis: plan.when,
+      id: REMIND_ID,
+      title: remindTitle(plan.bill),
+      body: remindBody(plan.bill),
+      billMillis: plan.bill
+    }));
+    msg.textContent = (plan.scheduled
+      ? 'Aviso activado: te avisaré el ' + fmtDay(plan.when) + ' a las 9:00, un día antes de tu factura (del ' + fmtDay(plan.bill) + ').'
+      : 'Aviso activado: la factura es ' + (dayNum(new Date(plan.bill)) === dayNum(new Date()) ? 'hoy' : 'mañana') + ' (' + fmtDay(plan.bill) + '), te aviso enseguida.')
+      + (b.canNotify() ? '' : ' Permite los avisos del sistema cuando te lo pida.');
+  }
+
+  $('remBtn').addEventListener('click', () => {
+    const msg = $('remMsg'), b = window.CalcBridge;
+    if (!remindOn) {
+      if (!b) { msg.textContent = 'Los avisos solo funcionan en la app instalada.'; return; }
+      remindOn = true;
+      try { localStorage.setItem('edenorte_remind', '1'); } catch (e) {}
+      syncReminder();
+      b.askPermission();
+    } else {
+      remindOn = false;
+      try { localStorage.setItem('edenorte_remind', '0'); } catch (e) {}
+      if (b) b.cancel(REMIND_ID);
+      $('remBtn').setAttribute('aria-pressed', 'false');
+      msg.textContent = 'Aviso apagado.';
+    }
+  });
+  $('remTest').addEventListener('click', () => {
+    const msg = $('remMsg'), b = window.CalcBridge;
+    if (!b) { msg.textContent = 'Los avisos solo funcionan en la app instalada.'; return; }
+    if (!b.canNotify()) {
+      b.askPermission();
+      msg.textContent = 'Permite los avisos del sistema y vuelve a probar.';
+      return;
+    }
+    b.notifyNow(JSON.stringify({
+      title: remindTitle(Date.now() + 86400000),
+      body: remindBody(Date.now() + 86400000)
+    }));
+    msg.textContent = 'Aviso de prueba enviado.';
+  });
+
+  // ---------- Pestañas ----------
+  const TABS = ['calc', 'pace', 'meter', 'hist', 'set'];
+  function setTab(id, persist) {
+    if (!TABS.includes(id)) id = 'calc';
+    TABS.forEach(t => {
+      const pane = $('pane-' + t);
+      if (pane) pane.classList.toggle('on', t === id);
+      const btn = $('tab-' + t);
+      if (btn) btn.setAttribute('aria-selected', String(t === id));
+    });
+    document.body.dataset.tab = id;
+    if (id === 'hist') $('tip').hidden = true;
+    if (persist === false) return;
+    try { localStorage.setItem('edenorte_tab', id); } catch (e) {}
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  }
+  TABS.forEach(t => $('tab-' + t).addEventListener('click', () => setTab(t)));
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-tabgo]');
+    if (!a) return;
+    e.preventDefault();
+    setTab(a.dataset.tabgo);
+    if (a.dataset.tabgo === 'set' && $('adj')) $('adj').open = true;
+  });
+
+  // Estado inicial: valores guardados o un ejemplo (facturación hace 15 días, 350 kWh).
+  try { SAVED.forEach(id => { const v = localStorage.getItem('edenorte_' + id); if (v !== null) $(id).value = v; }); } catch (e) {}
+  // La lectura actual guardada manda sobre el resto de los campos.
+  try { const first = READ_FIELDS.find(id => $(id).value !== ''); if (first) syncReadingFrom(first); } catch (e) {}
+  // Pestaña abierta la última vez.
+  try { setTab(localStorage.getItem('edenorte_tab') || 'calc', false); } catch (e) { setTab('calc', false); }
+  if (!$('bdate').value) {
+    const d = new Date(); d.setDate(d.getDate() - 15);
+    $('bdate').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  // Restaurar la forma de cálculo elegida.
+  try { setMode(localStorage.getItem('edenorte_mode') === 'read' ? 'read' : 'kwh', false); }
+  catch (e) { setMode('kwh', false); }
+
+  if (!$('rdate').value) $('rdate').value = isoToday();
+
+  // Eventos del histórico
+  $('mTot').addEventListener('click', () => { metric = 'tot'; render(); });
+  $('mDay').addEventListener('click', () => { metric = 'day'; render(); });
+  $('chart').addEventListener('pointerover', e => { const h = e.target.closest('.hit'); if (h) showTip(h); });
+  $('chart').addEventListener('pointerleave', () => { $('tip').hidden = true; });
+  $('chart').addEventListener('focusin', e => { const h = e.target.closest('.hit'); if (h) showTip(h); });
+  $('chart').addEventListener('focusout', () => { $('tip').hidden = true; });
+
+  $('hUse').addEventListener('click', () => {
+    $('hKwh').value = $('kwh').value;
+    const sp = spans(), d = sp ? sp.readDays : null;
+    $('hDays').value = d !== null && d >= 1 ? d : $('cycle').value;
+    $('hMsg').textContent = 'Copiado. Elige el mes y guarda.';
+  });
+  $('hSave').addEventListener('click', async () => {
+    const month = $('hMonth').value, kwh = parseFloat($('hKwh').value);
+    const days = parseInt($('hDays').value, 10), paid = parseFloat($('hPaid').value);
+    const msg = $('hMsg');
+    if (!/^\d{4}-\d{2}$/.test(month)) { msg.textContent = 'Elige el mes de la factura.'; return; }
+    if (!(kwh > 0)) { msg.textContent = 'Escribe los kWh consumidos de ese mes.'; return; }
+    if (!(days >= 1 && days <= 62)) { msg.textContent = 'Los días del período deben estar entre 1 y 62.'; return; }
+    $('hSave').disabled = true;
+    const existed = await saveRecord({ month, kwh, days, paid: paid > 0 ? paid : null });
+    $('hSave').disabled = false;
+    msg.textContent = (existed ? 'Actualizado: ' : 'Guardado: ') + monthLong(month) + '.';
+    $('hKwh').value = ''; $('hPaid').value = '';
+    render();
+  });
+  $('hRows').addEventListener('click', async e => {
+    const b = e.target.closest('[data-del]');
+    if (!b) return;
+    const m = b.dataset.del;
+    clearTimeout(delTimer);
+    if (pendingDel === m) { pendingDel = null; await deleteRecord(m); }
+    else { pendingDel = m; delTimer = setTimeout(() => { pendingDel = null; render(); }, 3000); }
+    render();
+  });
+
+  // Mes de factura sugerido: el mes anterior
+  (function () {
+    const n = new Date(), d = new Date(n.getFullYear(), n.getMonth() - 1, 1);
+    $('hMonth').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  })();
+
+  records = sortRecs(loadLocal());
+  reads = loadReads();
+  $('hrWhen').value = dtLocal();
+  // Tarifa elegida y precios que el usuario haya escrito en cada una.
+  try {
+    ['bts1', 'bts2'].forEach(t => {
+      const o = JSON.parse(localStorage.getItem('edenorte_rates_' + t) || 'null');
+      if (o) for (const k in RATES[t]) { const v = Number(o[k]); if (isFinite(v) && v >= 0) RATES[t][k] = v; }
+    });
+    const t = localStorage.getItem('edenorte_tariff');
+    if (TARIFFS[t]) { tariff = t; R = RATES[t]; }
+  } catch (e) {}
+  fillRates();
+  syncTariffUI();
+  render();
+
+  // Aviso de facturación: se reactiva si el usuario lo había encendido.
+  try { remindOn = localStorage.getItem('edenorte_remind') === '1'; } catch (e) {}
+  syncReminder();
+  window.addEventListener('load', () => syncReminder());
+
+  // Si `db` está disponible, el histórico pasa a vivir en la cuenta del usuario (subárbol privado).
+  (async () => {
+    try {
+      if (!window.claude || !window.claude.use) return;
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) return;
+      const id = await user.id();
+      if (!id) return;
+      const c = db.doc('data/users/' + id + '/perfil').collection('lecturas');
+      c.onSnapshot(snap => {
+        col = c;
+        records = sortRecs(snap.docs.map(d => clean(d.data())).filter(Boolean));
+        render();
+      }, () => {});
+    } catch (e) {}
+  })();
+
+  // Service worker: notificaciones en iPhone (Añadir a pantalla de inicio) y en escritorio.
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+</script>
+
+</body></html>

@@ -1,0 +1,16 @@
+{
+  "name": "Calculadora de consumo de energía",
+  "short_name": "Calculadora",
+  "description": "Calculadora de consumo eléctrico (Edenorte, tarifa BTS): ritmo, medidor en vivo, histórico y aviso un día antes de la factura.",
+  "lang": "es-DO",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#E8F1F0",
+  "theme_color": "#0B2A2C",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
